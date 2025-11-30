@@ -1,5 +1,6 @@
 # Example Config
 
+```
 parameters:
   - title: Fill in some steps
     ui:field: PrefilliField
@@ -26,4 +27,4 @@ parameters:
             name:
               title: name
               type: string
-
+```
