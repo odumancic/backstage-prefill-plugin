@@ -1,9 +1,12 @@
 # Example Config
 
+Based on the selection of the system resouce this plugin will prefill formData and put default values in the template.
+
+
 ```
 parameters:
   - title: Fill in some steps
-    ui:field: PrefilliField
+    ui:field: PrefillField
     ui:options:
       allowArbitraryValues: false
       catalogFilter:
