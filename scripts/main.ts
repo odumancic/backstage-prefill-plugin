@@ -1,3 +1,4 @@
+const util = require('util')
 const resources = { "locals": [
     {
         'rds': {
@@ -15,35 +16,75 @@ const resources = { "locals": [
 	}
     }
 ]};
+const devenv = {
+    'rds': {
+	    'db': {
+		    'env_vars':[{
+			    'demo': 'value',
+			    'env': 'dev'
+			
+		    }]
+		}
+	},
+};
 
-function transformResources(resources) {
-  if (!resources || !Array.isArray(resources.locals)) return resources;
-
-  const transformed = {
-    locals: resources.locals.map(entry => {
-      const newEntry = {};
-      for (const [resourceKey, resourceVal] of Object.entries(entry)) {
-        if (resourceVal && typeof resourceVal === 'object' && !Array.isArray(resourceVal)) {
-          // Convert object of subkeys to an array of objects with injected name
-          newEntry[resourceKey] = Object.entries(resourceVal).map(([subKey, subVal]) => {
-            if (subVal && typeof subVal === 'object' && !Array.isArray(subVal)) {
-              return { name: subKey, ...subVal };
-            }
-            // If subVal isn't an object, wrap it
-            return { name: subKey, value: subVal };
-          });
-        } else {
-          // Preserve non-object or already-array values
-          newEntry[resourceKey] = resourceVal;
-        }
-      }
-      return newEntry;
-    })
-  };
-  return transformed;
+function isPlainObject(v) {
+  return v && typeof v === 'object' && !Array.isArray(v);
 }
 
-result = transformResources(resources)
-const util = require('util')
-console.log(util.inspect(result, {showHidden: false, depth: null, colors: true}))
-console.dir(result, {'maxArrayLength': null});
+function deepMerge(target = {}, source = {}) {
+  const out = { ...target };
+  for (const [key, srcVal] of Object.entries(source)) {
+    const tgtVal = out[key];
+    if (isPlainObject(tgtVal) && isPlainObject(srcVal)) {
+      out[key] = deepMerge(tgtVal, srcVal);
+    } else {
+      out[key] = srcVal;
+    }
+  }
+  return out;
+}
+
+function mergeResources(...objs) {
+  return objs.reduce((acc, obj) => {
+    const result = { ...acc };
+    for (const [key, val] of Object.entries(obj)) {
+      if (isPlainObject(val) && isPlainObject(result[key])) {
+        result[key] = deepMerge(result[key], val);
+      } else {
+        result[key] = val;
+      }
+    }
+    return result;
+  }, {});
+}
+
+function toNameArrays(input) {
+  if (!input || typeof input !== 'object') return input;
+
+  const isPlainObject = v => v && typeof v === 'object' && !Array.isArray(v);
+  const out = Array.isArray(input) ? [] : {};
+
+  if (Array.isArray(input)) {
+    return input.map(item => toNameArrays(item));
+  }
+
+  for (const [key, val] of Object.entries(input)) {
+    if (isPlainObject(val)) {
+      const allSubkeysAreObjects = Object.values(val).every(isPlainObject);
+      if (Object.keys(val).length > 0 && allSubkeysAreObjects) {
+        out[key] = Object.entries(val).map(([subKey, subVal]) => ({ name: subKey, ...subVal }));
+      } else {
+        out[key] = toNameArrays(val);
+      }
+    } else if (Array.isArray(val)) {
+      out[key] = val.map(item => toNameArrays(item));
+    } else {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+const merged = mergeResources(resources.locals[0], devenv);
+console.log(JSON.stringify(toNameArrays(merged), null, 2));
