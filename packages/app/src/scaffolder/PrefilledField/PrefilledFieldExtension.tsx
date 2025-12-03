@@ -46,6 +46,8 @@ export const PrefillFieldComponent = (
     uiOptions = {},
   } = props;
 
+  const [loading, setLoading] = useState(false);
+
   // Normalize current owner to a string ref (or undefined)
   const currentOwnerRef: string | undefined = (() => {
     const v = formData.owner;
@@ -70,6 +72,7 @@ export const PrefillFieldComponent = (
 
     if (!defaults) return;
 
+    setLoading(true);
     // Build a new top-level formData object
     const next: AnyForm = { ...formData };
     let changed = false;
@@ -112,12 +115,17 @@ export const PrefillFieldComponent = (
       // the field-level onChange is used only for owner changes below.
       onChange(next);
     }
+    setLoading(false);
   // Depend on the normalized owner string and onChange
   }, [currentOwnerRef, onChange, formData]);
 
   // When the picker changes, emit a string owner ref and update only the owner field value.
   // This keeps the field editable and satisfies the schema type: string.
   const handleOwnerChange = (selection: any) => {
+    if (!selection) {
+      onChange({ ...formData, owner: undefined });
+      return;
+    }
     const ref = typeof selection === 'string' ? selection : stringifyEntityRef(selection);
     // IMPORTANT: call onChange with the full form object where owner is the string ref,
     // because scaffolder field onChange expects the whole formData object in many setups.
@@ -136,6 +144,7 @@ export const PrefillFieldComponent = (
       formData={currentOwnerRef}
       onChange={handleOwnerChange}
       {...uiOptions}
+      disabled={loading}
     />
   );
 };
